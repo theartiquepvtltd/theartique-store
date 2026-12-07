@@ -1,0 +1,136 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  createdAt    DateTime @default(now())
+  cart         Cart?
+  orders       Order[]
+  passwordResetTokens PasswordResetToken[]
+}
+
+model Service {
+  id               String        @id @default(cuid())
+  slug             String        @unique
+  name             String
+  category         String
+  shortDescription String
+  longDescription  String
+  deliverables     String
+  deliveryType     String
+  hasTiers         Boolean       @default(false)
+  basePrice        Float?
+  active           Boolean       @default(true)
+  createdAt        DateTime      @default(now())
+  tiers            ServiceTier[]
+  cartItems        CartItem[]
+}
+
+model ServiceTier {
+  id              String     @id @default(cuid())
+  serviceId       String
+  name            String
+  sortOrder       Int        @default(0)
+  price           Float
+  billingPeriod   String
+  features        String
+  turnaroundTime  String?
+  service         Service    @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  cartItems       CartItem[]
+
+  @@index([serviceId])
+  @@unique([serviceId, name])
+}
+
+model Cart {
+  id     String     @id @default(cuid())
+  userId String     @unique
+  user   User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items  CartItem[]
+}
+
+model CartItem {
+  id        String       @id @default(cuid())
+  cartId    String
+  serviceId String
+  tierId    String?
+  quantity  Int          @default(1)
+  notes     String?
+  cart      Cart         @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  service   Service      @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  tier      ServiceTier? @relation(fields: [tierId], references: [id], onDelete: SetNull)
+
+  @@index([cartId])
+  @@index([serviceId])
+  @@index([tierId])
+}
+
+model Order {
+  id              String      @id @default(cuid())
+  userId          String
+  status          String      @default("pending_payment")
+  total           Float
+  notes           String?
+  companyName     String?
+  billingAddress  String      @default("")
+  gstin           String?
+  nextBillingDate DateTime?
+  deliverableUrl  String?
+  advancePercent  Int?
+  advanceAmount   Float?
+  balanceAmount   Float?
+  oneTimeTotal    Float?
+  monthlyTotal    Float?
+  createdAt       DateTime    @default(now())
+  user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items           OrderItem[]
+
+  @@index([userId, createdAt])
+}
+
+model OrderItem {
+  id                String  @id @default(cuid())
+  orderId           String
+  serviceName       String
+  tierName          String?
+  price             Float
+  quantity          Int
+  targetTimeline    String?
+  referenceLinks    String?
+  techRequirements  String?
+  order             Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+}
+
+model Inquiry {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  phone     String?
+  message   String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
