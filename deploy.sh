@@ -30,6 +30,7 @@ cd "$APP_DIR"
 # Example A: Node.js / Next.js / React app
 if [ -f "package.json" ]; then
   npm ci
+  npm run db:generate
   if npm run | grep -q " build"; then
     npm run build
   fi
