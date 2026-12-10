@@ -34,6 +34,7 @@ if [ -f "package.json" ]; then
   if npm run | grep -q " build"; then
     npm run build
   fi
+  npm run db:migrate:deploy
 fi
 
 # Example B: Python (uncomment if using Python/FastAPI/Flask/Django)
