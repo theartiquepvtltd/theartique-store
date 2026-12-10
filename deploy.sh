@@ -5,12 +5,22 @@ set -euo pipefail
 REPO_URL="https://github.com/theartiquepvtltd/theartique-store.git"
 BRANCH="main"
 APP_DIR="/var/www/theartique-store"
-SERVICE_NAME="theartique-app"   # systemd service name (optional if running a custom start cmd)
+SERVICE_NAME="theartique-app"
 WEB_PORT="3000"                 # local port your app listens on (e.g., 3000, 8000, 5000)
+
+if ! command -v pm2 >/dev/null 2>&1; then
+  echo "Error: PM2 is not installed or not available in PATH for user '$USER'."
+  exit 1
+fi
 
 echo "==> Ensuring UFW allows HTTP/HTTPS..."
 sudo ufw allow 80/tcp >/dev/null
 sudo ufw allow 443/tcp >/dev/null
+
+if [ -d "$APP_DIR/.git" ] && pm2 describe "$SERVICE_NAME" >/dev/null 2>&1; then
+  echo "==> Stopping PM2 process ${SERVICE_NAME}..."
+  pm2 stop "$SERVICE_NAME"
+fi
 
 echo "==> Cloning or updating repository..."
 if [ ! -d "$APP_DIR/.git" ]; then
@@ -44,12 +54,10 @@ fi
 #   .venv/bin/pip install -r requirements.txt
 # fi
 
-# --- Restart service or start directly ---
-if systemctl list-unit-files | grep -q "^${SERVICE_NAME}\.service"; then
-  echo "==> Restarting systemd service ${SERVICE_NAME}..."
-  sudo systemctl restart "$SERVICE_NAME"
-  sudo systemctl status "$SERVICE_NAME" --no-pager -l
-else
-  echo "==> No systemd unit '${SERVICE_NAME}.service' found yet."
-  echo "    Test your start command here (for example: PORT=$WEB_PORT npm start)"
+if pm2 describe "$SERVICE_NAME" >/dev/null 2>&1; then
+  pm2 delete "$SERVICE_NAME"
 fi
+
+echo "==> Starting ${SERVICE_NAME} with PM2 on port ${WEB_PORT}..."
+PORT="$WEB_PORT" pm2 start npm --name "$SERVICE_NAME" -- start
+pm2 save
